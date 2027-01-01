@@ -1,0 +1,9 @@
+{
+  "name": "手機拼接測試",
+  "short_name": "拼接測試",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#10201d",
+  "theme_color": "#10201d",
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png" }]
+}

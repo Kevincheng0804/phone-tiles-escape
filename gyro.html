@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>陀螺儀測試</title>
+    <meta name="theme-color" content="#10201d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="拼接測試" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <script type="module" src="/src/gyro.ts"></script>
+  </head>
+  <body data-phase="intro">
+    <p id="rotated" class="banner" hidden>畫面自動旋轉了，請開啟直向鎖定</p>
+
+    <main class="stack" data-show="intro">
+      <a class="back" href="/">返回</a>
+      <h1>陀螺儀測試</h1>
+      <ol>
+        <li>把手機直放在桌上，用膠帶或紙角標出它的位置。</li>
+        <li>按下「開始對準」。iPhone 會詢問動作感測權限，請選「允許」。</li>
+        <li>依照畫面指示轉動。每次都貼著桌面轉，轉好後手離開。</li>
+      </ol>
+      <p id="error" class="error" role="alert" hidden></p>
+      <button id="begin" class="primary">開始對準</button>
+    </main>
+
+    <main class="center" data-show="calibrating ready waiting turning returning">
+      <p id="progress" class="muted" data-show="waiting turning"></p>
+      <div class="dial">
+        <svg id="needle" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="92" />
+          <path d="M100 14 L117 46 L100 39 L83 46 Z" />
+        </svg>
+        <output id="angle">0°</output>
+      </div>
+      <h1 id="prompt" aria-live="polite"></h1>
+      <p id="hint" class="muted"></p>
+      <p class="chips">
+        <span id="chip-flat" class="chip">平放</span>
+        <span id="chip-still" class="chip">靜止</span>
+        <span id="quarter" class="chip"></span>
+      </p>
+      <div class="actions">
+        <button id="full" class="primary" data-show="ready">完整測試（約 5 分鐘）</button>
+        <button id="quick" data-show="ready">快速測試（約 1 分鐘）</button>
+        <button id="nothing" data-show="turning">轉好了，但沒反應</button>
+        <button id="undo" data-show="waiting turning">上一次是我轉錯</button>
+        <button id="aligned" class="primary" data-show="returning">已對齊</button>
+      </div>
+    </main>
+
+    <main class="stack" data-show="done">
+      <p id="verdict" class="verdict"></p>
+      <p id="score" class="score"></p>
+      <button id="copy" class="primary">複製結果</button>
+      <pre id="report"></pre>
+      <button id="again">重新測試</button>
+      <a class="back" href="/">回首頁</a>
+    </main>
+  </body>
+</html>

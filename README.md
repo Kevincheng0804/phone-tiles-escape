@@ -4,7 +4,7 @@
 
 每支手機是地圖的一塊。角色會自動往前走，玩家要及時轉動或重排手機，接出新的道路，幫角色躲開怪物、走到終點。
 
-**目前狀態：設計階段，尚未開始寫程式。**
+**目前狀態：驗證階段。** 已完成陀螺儀和滑動拼接的測試頁，等待實機測試結果。遊戲本體尚未開始。
 
 ## 第一版範圍
 
@@ -18,3 +18,43 @@
 
 - [設計文件](docs/design.md)：玩法規則、風險、技術架構、待決定事項
 - [驗證計畫](docs/validation.md)：寫正式遊戲前，要先用實機確認的項目
+
+## 測試頁
+
+- `/gyro`：陀螺儀測試，一支手機。
+- `/swipe`：滑動拼接測試，兩支手機用 QR code 或房間碼加入。
+
+測試方式與通過標準見[驗證計畫](docs/validation.md)。
+
+## 開發
+
+需要 Node.js 22.19 以上。
+
+```sh
+npm install
+npm test        # 判斷邏輯的單元測試
+npm run dev     # 建置並在 http://localhost:8787 啟動
+```
+
+手機的陀螺儀只能在 HTTPS 下使用，所以實機測試要用部署後的網址。
+
+## 部署到 Cloudflare
+
+在 Cloudflare 的 Workers & Pages 匯入這個 GitHub 庫，設定如下。之後每次更新 `main` 都會自動部署。
+
+| 設定 | 值 |
+|---|---|
+| Worker 名稱 | `phone-tiles-escape` |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+
+也可以在電腦上執行 `npx wrangler login`，再執行 `npm run deploy`。
+
+## 程式結構
+
+| 資料夾 | 內容 |
+|---|---|
+| `shared/` | 判斷邏輯：轉向、滑出滑入、配對、計分。不依賴瀏覽器，門檻數值也在這裡 |
+| `src/` | 測試頁的畫面，以及讀取觸控和陀螺儀 |
+| `worker/` | Cloudflare Worker，每個房間是一個 Durable Object |
+| `test/` | 單元測試 |

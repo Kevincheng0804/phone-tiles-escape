@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>滑動拼接測試</title>
+    <meta name="theme-color" content="#10201d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="拼接測試" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <script type="module" src="/src/swipe.ts"></script>
+  </head>
+  <body data-phase="join">
+    <p id="rotated" class="banner" hidden>畫面自動旋轉了，請開啟直向鎖定</p>
+    <p id="offline" class="banner" hidden>連線中斷，正在重新連線</p>
+    <div id="edge" class="edge" aria-hidden="true" hidden></div>
+
+    <main class="stack" data-show="join">
+      <a class="back" href="/">返回</a>
+      <h1>滑動拼接測試</h1>
+      <p>需要兩支手機。一支建立房間，另一支掃 QR code 或輸入房間碼。</p>
+      <p id="error" class="error" role="alert" hidden></p>
+      <button id="create" class="primary">建立房間</button>
+      <form id="join-form">
+        <label for="join-code">房間碼</label>
+        <div class="row">
+          <input id="join-code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button>加入</button>
+        </div>
+      </form>
+    </main>
+
+    <main class="center" data-show="lobby">
+      <div id="qr" class="qr"></div>
+      <p class="muted">房間碼</p>
+      <p id="code" class="code"></p>
+      <p id="lobby-status" aria-live="polite">連線中</p>
+      <div class="actions">
+        <button id="full" class="primary" disabled>完整測試（32 次）</button>
+        <button id="quick" disabled>快速測試（8 次）</button>
+      </div>
+    </main>
+
+    <main class="center" data-show="testing">
+      <p id="progress" class="muted"></p>
+      <p id="slot" class="slot"></p>
+      <h1 id="prompt" aria-live="polite"></h1>
+      <p id="hint" class="muted"></p>
+      <p id="last" class="last"></p>
+      <div class="actions">
+        <button id="arm" class="primary">擺好了</button>
+        <button id="nothing">滑了沒反應</button>
+        <button id="undo">上一次是我滑錯</button>
+      </div>
+      <p id="rtt" class="muted small"></p>
+    </main>
+
+    <main class="stack" data-show="done">
+      <p id="verdict" class="verdict"></p>
+      <p id="score" class="score"></p>
+      <table>
+        <thead><tr><th>位置</th><th>滑出</th><th>滑入</th></tr></thead>
+        <tbody id="edges"></tbody>
+      </table>
+      <button id="copy" class="primary">複製結果</button>
+      <pre id="report"></pre>
+      <button id="again">重新測試</button>
+    </main>
+  </body>
+</html>
