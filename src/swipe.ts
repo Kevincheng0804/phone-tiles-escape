@@ -1,5 +1,5 @@
 import qrcode from "qrcode-generator";
-import { ROOM_ALPHABET, ROOM_PATTERN, type ServerMessage } from "../shared/protocol.ts";
+import { newRoomCode, ROOM_PATTERN, type ClientMessage, type ServerMessage } from "../shared/protocol.ts";
 import { edgeTable, passed, REASON_TEXT, swipeReport } from "../shared/report.ts";
 import { otherSlot } from "../shared/session.ts";
 import { wrapQuarter } from "../shared/angle.ts";
@@ -10,16 +10,11 @@ import "./style.css";
 
 type State = Extract<ServerMessage, { type: "state" }>;
 
-let room: RoomClient | null = null;
+let room: RoomClient<ClientMessage, State> | null = null;
 let code = "";
 let state: State | null = null;
 let connected = false;
 let report = "";
-
-function newCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(4));
-  return [...bytes].map((b) => ROOM_ALPHABET[b % ROOM_ALPHABET.length]).join("");
-}
 
 function join(next: string): void {
   code = next;
@@ -35,7 +30,7 @@ function join(next: string): void {
   $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
   $("code").textContent = code;
 
-  room = new RoomClient(code, {
+  room = new RoomClient<ClientMessage, State>(`/api/room/${code}`, {
     onState(next) {
       state = next;
       render();
@@ -171,7 +166,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") room?.send({ type: "system-gesture", kind: "離開頁面" });
 });
 
-$("create").addEventListener("click", () => join(newCode()));
+$("create").addEventListener("click", () => join(newRoomCode()));
 $("join-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const value = $<HTMLInputElement>("join-code").value.trim().toUpperCase();

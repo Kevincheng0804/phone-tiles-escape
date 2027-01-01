@@ -30,5 +30,10 @@ export type ServerMessage =
     };
 
 /** 不含容易看錯的字（I、L、O、0、1）。 */
-export const ROOM_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const ROOM_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const ROOM_PATTERN = /^[A-HJKMNP-Z2-9]{4}$/;
+
+export function newRoomCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  return [...bytes].map((b) => ROOM_ALPHABET[b % ROOM_ALPHABET.length]).join("");
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>拼接遊戲</title>
+    <meta name="theme-color" content="#10201d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="拼接遊戲" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <script type="module" src="/src/play.ts"></script>
+  </head>
+  <body data-phase="menu">
+    <p id="rotated" class="banner" hidden>畫面自動旋轉了，請開啟直向鎖定</p>
+    <p id="offline" class="banner" hidden>連線中斷，正在重新連線</p>
+
+    <main class="stack" data-show="menu">
+      <a class="back" href="/">返回</a>
+      <h1 id="game-name"></h1>
+      <p id="tagline"></p>
+      <p id="error" class="error" role="alert" hidden></p>
+      <section class="choice host-only">
+        <h2>單機試玩</h2>
+        <p id="solo-rule" class="muted"></p>
+        <button id="solo" class="primary">開始試玩</button>
+      </section>
+      <section class="choice host-only">
+        <h2>兩支手機一起玩</h2>
+        <button id="create">建立房間</button>
+      </section>
+      <form id="join-form">
+        <label for="join-code">已經有房間碼</label>
+        <div class="row">
+          <input id="join-code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button>加入</button>
+        </div>
+      </form>
+    </main>
+
+    <main class="center" data-show="lobby">
+      <div id="qr" class="qr"></div>
+      <p class="muted">房間碼</p>
+      <p id="code" class="code"></p>
+      <p>這支是 <strong id="lobby-slot"></strong>。<span id="lobby-status" aria-live="polite">連線中</span></p>
+      <p id="lobby-rule" class="muted small"></p>
+      <p class="muted small">兩支手機直放、平放，頂端朝同一個方向。</p>
+      <div class="actions">
+        <button id="ready" class="primary" disabled>準備好了</button>
+      </div>
+    </main>
+
+    <div data-show="playing" class="game">
+      <canvas id="stage" aria-label="遊戲畫面"></canvas>
+      <div class="hud-top">
+        <p id="status"></p>
+        <div id="danger" class="danger" role="img" aria-label="怪物的距離" hidden><i></i></div>
+      </div>
+      <div class="hud-bottom">
+        <p id="notice" class="notice" aria-live="polite" hidden></p>
+        <p id="hint"></p>
+        <button id="turn" hidden>↻ 轉手機</button>
+      </div>
+      <div id="result" class="result" hidden>
+        <div class="stack">
+          <h1 id="result-title"></h1>
+          <p id="result-text"></p>
+          <button id="again" class="primary">再玩一次</button>
+          <a class="back" href="/">回首頁</a>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 {
-  "name": "手機拼接測試",
-  "short_name": "拼接測試",
+  "name": "手機拼接遊戲",
+  "short_name": "拼接遊戲",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#10201d",

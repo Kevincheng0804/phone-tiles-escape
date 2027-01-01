@@ -1,8 +1,4 @@
-import type { ClientMessage, ServerMessage } from "../shared/protocol.ts";
-
-type State = Extract<ServerMessage, { type: "state" }>;
-
-interface Handlers {
+interface Handlers<State> {
   onState(state: State): void;
   onConnection(connected: boolean): void;
   onRefused(reason: "full" | "replaced"): void;
@@ -19,14 +15,16 @@ function clientId(): string {
 }
 
 /** 和房間的連線：自動重連，並估計和伺服器的時間差。 */
-export class RoomClient {
+export class RoomClient<Out extends { type: string }, State> {
   private socket: WebSocket | null = null;
   private syncs: { rtt: number; offset: number }[] = [];
   private stopped = false;
 
   constructor(
-    private readonly code: string,
-    private readonly handlers: Handlers,
+    /** 例如 /api/room/ABCD。 */
+    private readonly path: string,
+    private readonly handlers: Handlers<State>,
+    private readonly query: Record<string, string> = {},
   ) {
     this.connect();
     setInterval(() => this.ping(), 5000);
@@ -39,7 +37,7 @@ export class RoomClient {
     });
   }
 
-  send(message: ClientMessage): void {
+  send(message: Out): void {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
   }
 
@@ -62,14 +60,17 @@ export class RoomClient {
 
   private connect(): void {
     const scheme = location.protocol === "https:" ? "wss" : "ws";
-    const socket = new WebSocket(`${scheme}://${location.host}/api/room/${this.code}?client=${clientId()}`);
+    const query = new URLSearchParams({ client: clientId(), ...this.query });
+    const socket = new WebSocket(`${scheme}://${location.host}${this.path}?${query}`);
     this.socket = socket;
     socket.addEventListener("open", () => {
       this.handlers.onConnection(true);
       this.burst();
     });
     socket.addEventListener("message", (e) => {
-      const message = JSON.parse(e.data as string) as ServerMessage;
+      const message = JSON.parse(e.data as string) as
+        | (State & { type: "state" })
+        | { type: "pong"; t0: number; serverTime: number };
       if (message.type === "state") return this.handlers.onState(message);
       const now = performance.now();
       const rtt = now - message.t0;
@@ -89,7 +90,8 @@ export class RoomClient {
   }
 
   private ping(): void {
-    this.send({ type: "ping", t0: performance.now() });
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify({ type: "ping", t0: performance.now() }));
   }
 
   private burst(): void {

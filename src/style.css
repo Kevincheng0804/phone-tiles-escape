@@ -22,7 +22,7 @@ body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
-body:not(.scroll):not([data-phase="done"]):not([data-phase="intro"]):not([data-phase="join"]) {
+body:not(.scroll):not([data-phase="done"]):not([data-phase="intro"]):not([data-phase="join"]):not([data-phase="menu"]) {
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -60,7 +60,8 @@ main {
 [data-show] { display: none; }
 [data-phase="intro"] [data-show~="intro"],
 [data-phase="done"] [data-show~="done"],
-[data-phase="join"] [data-show~="join"] { display: grid; }
+[data-phase="join"] [data-show~="join"],
+[data-phase="menu"] [data-show~="menu"] { display: grid; }
 [data-phase="lobby"] main[data-show~="lobby"],
 [data-phase="testing"] main[data-show~="testing"],
 [data-phase="calibrating"] main[data-show~="calibrating"],
@@ -104,6 +105,7 @@ a { color: var(--in); }
   text-decoration: none;
 }
 .card strong { font-size: 20px; color: var(--road); }
+.card.plain strong { font-size: 18px; color: var(--text); }
 .banner {
   position: fixed;
   inset: 0 0 auto;

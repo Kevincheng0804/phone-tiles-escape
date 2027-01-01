@@ -1,96 +1,38 @@
-import { DurableObject } from "cloudflare:workers";
 import { ROOM_PATTERN, type ClientMessage, type DeviceInfo, type ServerMessage } from "../shared/protocol.ts";
-import { SwipeSession, type Slot } from "../shared/session.ts";
-
-interface Env {
-  ROOM: DurableObjectNamespace<Room>;
-}
+import type { GameClientMessage, GameServerMessage } from "../shared/game-protocol.ts";
+import { act, advance, createGame, isGameId, type GameId, type GameState } from "../shared/games/index.ts";
+import type { Action } from "../shared/games/common.ts";
+import { Linker, type Joined } from "../shared/linker.ts";
+import { otherSlot, SwipeSession, type Slot } from "../shared/session.ts";
+import { TwoSeatRoom, type Env } from "./seats.ts";
 
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
-    const code = url.pathname.match(/^\/api\/room\/([^/]+)$/)?.[1];
+    const [, kind, code] = url.pathname.match(/^\/api\/(room|game)\/([^/]+)$/) ?? [];
     if (!code || !ROOM_PATTERN.test(code)) return new Response("Not found", { status: 404 });
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("Expected WebSocket", { status: 426 });
     }
-    return env.ROOM.get(env.ROOM.idFromName(code)).fetch(request);
+    const rooms = kind === "game" ? env.GAME : env.ROOM;
+    return rooms.get(rooms.idFromName(code)).fetch(request);
   },
 } satisfies ExportedHandler<Env>;
 
-interface Seat {
-  clientId: string;
-  socket: WebSocket | null;
-  lastSeen: number;
-  info?: DeviceInfo;
-}
-
-/** 手機每 5 秒會送一次訊息，超過這個時間沒消息就當作斷線。 */
-const STALE_MS = 20_000;
-
-/** 一個房間兩支手機。狀態只放在記憶體，房間閒置後就消失。 */
-export class Room extends DurableObject<Env> {
-  private seats: Partial<Record<Slot, Seat>> = {};
+/** 滑動拼接測試的房間。 */
+export class Room extends TwoSeatRoom<ClientMessage, ServerMessage> {
   private session = new SwipeSession();
-  private sweeper: ReturnType<typeof setInterval> | null = null;
+  private devices: Partial<Record<Slot, DeviceInfo>> = {};
 
-  async fetch(request: Request): Promise<Response> {
-    const clientId = new URL(request.url).searchParams.get("client") ?? "";
-    if (!/^[\w-]{8,64}$/.test(clientId)) return new Response("Bad client id", { status: 400 });
-
-    const { 0: client, 1: server } = new WebSocketPair();
-    server.accept();
-    const slot = this.takeSeat(clientId, server);
-    if (!slot) {
-      server.close(4001, "room full");
-      return new Response(null, { status: 101, webSocket: client });
-    }
-
-    server.addEventListener("message", (event) => {
-      const seat = this.seats[slot];
-      if (seat?.socket !== server || typeof event.data !== "string") return;
-      seat.lastSeen = Date.now();
-      try {
-        this.handle(slot, seat, JSON.parse(event.data) as ClientMessage);
-      } catch (error) {
-        console.error("bad message", error);
-      }
-    });
-    const leave = () => {
-      const seat = this.seats[slot];
-      if (seat?.socket !== server) return;
-      seat.socket = null;
-      this.broadcast();
-    };
-    server.addEventListener("close", leave);
-    server.addEventListener("error", leave);
-
-    this.sweeper ??= setInterval(() => this.sweep(), 5000);
-    this.broadcast();
-    return new Response(null, { status: 101, webSocket: client });
+  protected stateFor(you: Slot): ServerMessage {
+    return { type: "state", you, online: this.online, devices: this.devices, session: this.session.view() };
   }
 
-  private takeSeat(clientId: string, socket: WebSocket): Slot | null {
-    const slots: Slot[] = ["A", "B"];
-    const slot =
-      slots.find((s) => this.seats[s]?.clientId === clientId) ??
-      slots.find((s) => !this.seats[s]) ??
-      slots.find((s) => !this.seats[s]!.socket);
-    if (!slot) return null;
-    const previous = this.seats[slot];
-    this.seats[slot] = { clientId, socket, lastSeen: Date.now() };
-    previous?.socket?.close(4000, "replaced");
-    return slot;
-  }
-
-  private handle(slot: Slot, seat: Seat, message: ClientMessage): void {
+  protected handle(slot: Slot, message: ClientMessage): void {
     const now = Date.now();
     switch (message.type) {
-      case "ping":
-        this.send(seat, { type: "pong", t0: message.t0, serverTime: now });
-        return;
       case "info":
-        seat.info = message.info;
+        this.devices[slot] = message.info;
         break;
       case "start":
         this.session.start(message.mode === "quick" ? "quick" : "full");
@@ -128,37 +70,94 @@ export class Room extends DurableObject<Env> {
       Math.max(0, deadline - Date.now()) + 10,
     );
   }
+}
 
-  private sweep(): void {
-    const seats = Object.values(this.seats);
-    for (const seat of seats) {
-      if (seat.socket && Date.now() - seat.lastSeen > STALE_MS) {
-        seat.socket.close(4002, "stale");
-        seat.socket = null;
-        this.broadcast();
-      }
-    }
-    if (seats.every((seat) => !seat.socket) && this.sweeper) {
-      clearInterval(this.sweeper);
-      this.sweeper = null;
-    }
+/**
+ * 遊戲房間。只在有人操作時才把狀態算到現在並送出，
+ * 中間的動畫由兩支手機用同一套規則自己算。
+ */
+export class GameRoom extends TwoSeatRoom<GameClientMessage, GameServerMessage> {
+  private game: GameId = "relay";
+  private state: GameState | null = null;
+  private ready: Record<Slot, boolean> = { A: false, B: false };
+  private linker = new Linker();
+
+  protected stateFor(you: Slot): GameServerMessage {
+    return { type: "state", you, online: this.online, ready: this.ready, game: this.game, state: this.state };
   }
 
-  private broadcast(): void {
-    const session = this.session.view();
-    const online = { A: !!this.seats.A?.socket, B: !!this.seats.B?.socket };
-    const devices = { A: this.seats.A?.info, B: this.seats.B?.info };
-    for (const you of ["A", "B"] as const) {
-      const seat = this.seats[you];
-      if (seat) this.send(seat, { type: "state", you, online, devices, session });
-    }
+  protected onConnect(slot: Slot, url: URL, isNewPhone: boolean): void {
+    if (isNewPhone) this.ready[slot] = false;
+    // 由建立房間的人決定玩哪一款。
+    const game = url.searchParams.get("game");
+    if (slot === "A" && !this.state && isGameId(game)) this.game = game;
   }
 
-  private send(seat: Seat, message: ServerMessage): void {
-    try {
-      seat.socket?.send(JSON.stringify(message));
-    } catch {
-      seat.socket = null;
+  protected onPresence(): void {
+    if (!this.state) return;
+    // 有人斷線就暫停，免得角色自己走到輸。
+    advance(this.state, Date.now());
+    this.state.paused = !(this.online.A && this.online.B);
+  }
+
+  protected handle(slot: Slot, message: GameClientMessage): void {
+    const now = Date.now();
+    switch (message.type) {
+      case "ready":
+        this.ready[slot] = true;
+        if (!this.state && this.ready.A && this.ready.B) this.start(now);
+        break;
+      case "restart":
+        if (!this.state) return;
+        this.start(now);
+        break;
+      case "crossing":
+        // 只滑到一半還不算接上，不用通知手機。
+        if (!this.link(this.linker.crossing(slot, message.kind, message.crossing, now), now)) return;
+        break;
+      case "tap-edge":
+        if (!this.link(this.linker.tap(slot, message.edge, now) ?? this.fromFreePhone(slot, message.edge), now)) return;
+        break;
+      case "turn":
+        this.apply({ type: "turn", slot, quarters: message.quarters }, now);
+        break;
+      case "move":
+        this.apply({ type: "move", slot, x: message.x, y: message.y }, now);
+        break;
+      case "fire":
+        this.apply({ type: "fire", slot, dx: message.dx, dy: message.dy }, now);
+        break;
+      case "next":
+        this.apply({ type: "next" }, now);
+        break;
+      default:
+        return;
     }
+    this.broadcast();
+  }
+
+  private start(now: number): void {
+    this.state = createGame(this.game, now, crypto.getRandomValues(new Uint32Array(1))[0], { solo: false });
+    this.state.paused = !(this.online.A && this.online.B);
+    this.linker = new Linker();
+  }
+
+  private apply(action: Action, now: number): void {
+    if (!this.state) return;
+    advance(this.state, now);
+    act(this.state, action);
+  }
+
+  private link(joined: Joined | null, now: number): boolean {
+    if (!joined || !this.state) return false;
+    this.apply({ type: "link", ...joined }, now);
+    return true;
+  }
+
+  /** 接力逃脫中，角色前進的那一邊是固定的，所以只要點空著的手機。 */
+  private fromFreePhone(slot: Slot, edge: Joined["A"]): Joined | null {
+    const s = this.state;
+    if (s?.game !== "relay" || s.holder === slot) return null;
+    return { [slot]: edge, [otherSlot(slot)]: s.exit } as Joined;
   }
 }
